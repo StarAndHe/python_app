@@ -21,7 +21,7 @@ def get_image_base64(uploaded_file):
 
 # Sidebar for navigation
 st.sidebar.title("Navigation")
-app_mode = st.sidebar.radio("Choose Mode", ["Chat & Image Gen", "Video Generation", "Video Scoring"])
+app_mode = st.sidebar.radio("Choose Mode", ["Video Scoring", "Chat & Image Gen", "Video Generation"], index=0)
 
 if app_mode == "Chat & Image Gen":
     st.title("Gemini 3 Pro Chat & Image Preview")
@@ -208,32 +208,46 @@ elif app_mode == "Video Scoring":
                 st.write(f"📹 {file.name}")
                 st.caption(f"大小: {file.size / 1024 / 1024:.2f} MB")
     
-    # 并发数设置
-    max_workers = st.slider("并发评分数量", min_value=1, max_value=5, value=3, 
-                            help="同时进行评分的视频数量，建议3-5个")
+    # 并发数设置（固定为100，不在页面显示）
+    max_workers = 100
     
     # 开始评分按钮
-    col1, col2 = st.columns([1, 4])
+    col1, col2, col3 = st.columns([1, 1, 3])
     with col1:
         start_scoring = st.button("🚀 开始打分", type="primary", disabled=not uploaded_files)
     with col2:
+        rescore_all = st.button("🔄 重新打分", disabled=not st.session_state.scoring_results)
+    with col3:
         if st.button("🗑️ 清除结果"):
             st.session_state.scoring_results = []
+            st.session_state.uploaded_videos_data = []
             st.rerun()
     
     # 评分逻辑
+    should_score = False
+    videos_data = []
+    
     if start_scoring and uploaded_files:
         st.session_state.scoring_results = []
         st.session_state.scoring_in_progress = True
+        should_score = True
         
-        # 保存上传的视频数据（用于后续显示）
-        videos_data = []
+        # 保存上传的视频数据（用于后续显示和重新评分）
         for file in uploaded_files:
             videos_data.append({
                 "name": file.name,
                 "bytes": file.read(),
                 "type": file.type
             })
+        st.session_state.uploaded_videos_data = videos_data
+    
+    elif rescore_all and st.session_state.uploaded_videos_data:
+        st.session_state.scoring_results = []
+        st.session_state.scoring_in_progress = True
+        should_score = True
+        videos_data = st.session_state.uploaded_videos_data
+    
+    if should_score and videos_data:
         
         st.divider()
         st.subheader("⏳ 评分进度")
@@ -245,9 +259,10 @@ elif app_mode == "Video Scoring":
         # 结果展示区域
         results_container = st.container()
         
-        # 使用线程池并发评分
+        # 使用线程池并发评分（最大100并发）
         completed_count = 0
         total_count = len(videos_data)
+        actual_workers = min(max_workers, total_count)  # 实际并发数不超过视频数量
         
         def score_single_video(video_info):
             """单个视频评分任务"""
@@ -257,7 +272,7 @@ elif app_mode == "Video Scoring":
             return result
         
         # 使用 ThreadPoolExecutor 并发执行
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=actual_workers) as executor:
             # 提交所有任务
             future_to_video = {
                 executor.submit(score_single_video, video): video 

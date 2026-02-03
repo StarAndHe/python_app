@@ -1,0 +1,6 @@
+streamlit
+google-genai
+google-auth
+requests
+Pillow
+python-dotenv

@@ -141,37 +141,99 @@ def check_video_status(operation_name):
 
 # 视频评分专用 Prompt
 VIDEO_SCORING_PROMPT = """
-**Role:** You are a strict AI Video Quality Assurance Specialist. You are evaluating raw video outputs from an AI model.
+**Role:** You are an extremely strict AI Video Quality Assurance Specialist. You are evaluating raw video outputs from an AI model. Be highly critical and look for ANY deviation from reality.
 
-**Goal:** Detect specific video artifacts and assign a quality score (0-100). The threshold for PASS is 60.
+**Goal:** Detect specific video artifacts and assign a quality score (0-100). The threshold for PASS is 60. If you find ANY of the critical issues below, the video MUST FAIL.
 
 **Input Analysis Instructions:**
-Watch the video specifically looking for the following fatal flaws:
-1.  **Anatomical Morphing (Critical):**
-    * Do limbs (arms, legs) appear/disappear randomly during motion?
-    * Does the number of fingers change between frames?
-    * Do heads or faces distort/melt when the character turns?
-2.  **Physics & Interaction Violated:**
-    * Do objects float or pass through the character's body (clipping)?
-    * Is there "sliding" (feet moving but character staying still, or vice versa)?
-3.  **Temporal Instability:**
-    * **Flickering:** Does the background or subject texture flicker rapidly?
-    * **Text Jitter:** If text appears, is it stable and readable, or is it morphing alien characters?
-4.  **Logical Fallacies:**
-    * Are there objects that don't belong (e.g., random floating shapes)?
+Carefully analyze the video frame by frame, looking for the following critical flaws:
 
-**Scoring Standards:**
-* **85-100:** Stable, consistent character, correct physics. Small glitches allowed.
-* **60-84:** Watchable. Minor background flickering or slight finger issues, but main action is clear.
-* **0-59 (FAIL):** Severe morphing (limbs appearing), scary facial distortions, severe physics sliding, or gibberish text.
+---
+### 1. TEXT ANOMALIES (文字异常) - CRITICAL
+* **Spelling Errors:** Are there misspelled words or typos?
+* **Garbled Text:** Are there gibberish characters, alien symbols, or unreadable text?
+* **Distorted Text:** Is text warped, twisted, or morphing between frames?
+* **Non-existent Words:** Are there fake words or character combinations that don't exist in any language?
+* **Unrealistic Characters:** Are there symbols or letters that look wrong or don't match real-world writing systems?
+→ If ANY text issues found: Maximum score = 40
+
+---
+### 2. BODY ANATOMY ANOMALIES (身体解剖异常) - CRITICAL
+* **Extra Limbs:** Does any person have 3+ arms, 3+ legs, or multiple heads?
+* **Missing Body Parts:** Are limbs, hands, feet, or other body parts missing when they should be visible?
+* **Severe Deformation:** Are body parts severely distorted, melted, or twisted in unrealistic ways?
+* **Unnatural Proportions:** Are body parts sized completely wrong (e.g., giant hands, tiny head)?
+* **Limb Flickering:** Do arms/legs appear and disappear randomly during motion?
+→ If extra limbs or missing parts found: Maximum score = 30
+
+---
+### 3. HAND & FINGER ANOMALIES (手指异常) - CRITICAL  
+* **Wrong Finger Count:** Does any hand have MORE or FEWER than 5 fingers? COUNT CAREFULLY!
+* **Finger Deformation:** Are fingers bent at impossible angles, fused together, or twisted?
+* **Finger Dislocation:** Are fingers disconnected from the hand or in wrong positions?
+* **Unrealistic Poses:** Are hand/finger positions physically impossible for a real human?
+→ If finger count is wrong: Maximum score = 35
+
+---
+### 4. PHYSICS & SPATIAL ANOMALIES (物理空间异常) - CRITICAL
+* **Interaction Violations:** When a person touches/kicks/catches an object, does the object respond realistically?
+* **Position Relationship:** Is the spatial relationship between person and objects physically impossible?
+* **Gravity Violations:** Do objects float, fall wrong, or defy gravity?
+* **Clipping/Penetration:** Do objects pass through bodies or other objects?
+* **Sliding/Moonwalking:** Are feet moving but body stationary, or vice versa?
+→ If physics clearly wrong: Maximum score = 45
+
+---
+### 5. OBJECT ANOMALIES (物体异常) - CRITICAL
+* **Shape Deformation:** Are objects severely distorted compared to their real-world counterparts?
+* **Unrealistic Form:** Do objects look completely different from what they should be in reality?
+* **Scale Inconsistency:** Are relative sizes between objects, or between objects and people, completely wrong?
+  (e.g., a person holding a football that's the size of a house, or a car smaller than a person's hand)
+* **Sudden Morphing:** Do objects change shape, size, or appearance between frames?
+→ If severe object issues found: Maximum score = 45
+
+---
+### 6. PERSPECTIVE & VISUAL CONSISTENCY (视角一致性) - CRITICAL
+* **Inconsistent Angles:** Do multiple objects appear to be viewed from completely different camera angles?
+* **Perspective Conflicts:** Is there a mismatch in vanishing points or viewing perspectives within the same scene?
+* **Depth Inconsistency:** Do objects at similar distances appear at different scales?
+→ If severe perspective issues found: Maximum score = 50
+
+---
+### 7. TEMPORAL STABILITY (时序稳定性)
+* **Flickering:** Does the background or subject texture flicker rapidly?
+* **Identity Drift:** Does a person's face/appearance change between frames?
+* **Background Boiling:** Do static elements (walls, trees) move unnaturally?
+
+---
+
+**Scoring Standards (STRICT):**
+* **85-100:** Near perfect. No noticeable issues. Realistic physics, correct anatomy, readable text.
+* **70-84:** Minor issues only. Slight imperfections that don't break immersion.
+* **60-69:** Borderline PASS. Noticeable but tolerable issues.
+* **40-59 (FAIL):** Clear problems. Wrong finger count, minor physics violations, text errors.
+* **20-39 (SEVERE FAIL):** Major issues. Extra limbs, severe deformation, impossible physics.
+* **0-19 (CRITICAL FAIL):** Multiple severe issues. Unwatchable quality.
+
+**SCORING RULES:**
+- Multiple issues = multiply penalties (e.g., text + anatomy issues = even lower score)
+- Any CRITICAL issue = automatic FAIL (score < 60)
 
 **Output Format (JSON Only):**
 {
   "score": [Integer 0-100],
   "result": "[PASS/FAIL]",
-  "primary_defect": "[Anatomy/Physics/Stability/Text/None]",
+  "primary_defect": "[Text/Anatomy/Fingers/Physics/Objects/Perspective/Stability/None]",
+  "detected_issues": {
+    "text_issues": "Description or null",
+    "anatomy_issues": "Description or null", 
+    "finger_issues": "Description or null",
+    "physics_issues": "Description or null",
+    "object_issues": "Description or null",
+    "perspective_issues": "Description or null"
+  },
   "time_stamps_of_failure": ["00:02", "00:04"],
-  "detailed_reason": "Short description of the error"
+  "detailed_reason": "Comprehensive description of all issues found"
 }
 """
 
@@ -216,7 +278,7 @@ def score_video(video_bytes: bytes, filename: str = "video.mp4") -> dict:
         
         # 使用 Gemini 模型进行评分
         response = client.models.generate_content(
-            model="gemini-2.5-flash",  # 使用 Flash 模型，性价比高
+            model="gemini-3-pro-preview",  # 使用 Pro 模型，推理能力更强
             contents=contents,
             config=types.GenerateContentConfig(
                 response_modalities=["TEXT"],

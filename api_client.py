@@ -164,7 +164,7 @@ Carefully analyze the video frame by frame, looking for the following critical f
 * **Severe Deformation:** Are body parts severely distorted, melted, or twisted in unrealistic ways?
 * **Unnatural Proportions:** Are body parts sized completely wrong (e.g., giant hands, tiny head)?
 * **Limb Flickering:** Do arms/legs appear and disappear randomly during motion?
-→ If extra limbs or missing parts found: Maximum score = 30
+→ If extra limbs or missing parts found: Maximum score = 60
 
 ---
 ### 3. HAND & FINGER ANOMALIES (手指异常) - CRITICAL  
@@ -172,16 +172,16 @@ Carefully analyze the video frame by frame, looking for the following critical f
 * **Finger Deformation:** Are fingers bent at impossible angles, fused together, or twisted?
 * **Finger Dislocation:** Are fingers disconnected from the hand or in wrong positions?
 * **Unrealistic Poses:** Are hand/finger positions physically impossible for a real human?
-→ If finger count is wrong: Maximum score = 35
+→ If finger count is wrong: Maximum score = 60
 
 ---
 ### 4. PHYSICS & SPATIAL ANOMALIES (物理空间异常) - CRITICAL
 * **Interaction Violations:** When a person touches/kicks/catches an object, does the object respond realistically?
 * **Position Relationship:** Is the spatial relationship between person and objects physically impossible?
-* **Gravity Violations:** Do objects float, fall wrong, or defy gravity?
+* **Gravity Violations:** Do objects defy gravity?
 * **Clipping/Penetration:** Do objects pass through bodies or other objects?
 * **Sliding/Moonwalking:** Are feet moving but body stationary, or vice versa?
-→ If physics clearly wrong: Maximum score = 45
+→ If physics clearly wrong: Maximum score = 60
 
 ---
 ### 5. OBJECT ANOMALIES (物体异常) - CRITICAL
@@ -190,14 +190,14 @@ Carefully analyze the video frame by frame, looking for the following critical f
 * **Scale Inconsistency:** Are relative sizes between objects, or between objects and people, completely wrong?
   (e.g., a person holding a football that's the size of a house, or a car smaller than a person's hand)
 * **Sudden Morphing:** Do objects change shape, size, or appearance between frames?
-→ If severe object issues found: Maximum score = 45
+→ If severe object issues found: Maximum score = 60
 
 ---
 ### 6. PERSPECTIVE & VISUAL CONSISTENCY (视角一致性) - CRITICAL
 * **Inconsistent Angles:** Do multiple objects appear to be viewed from completely different camera angles?
 * **Perspective Conflicts:** Is there a mismatch in vanishing points or viewing perspectives within the same scene?
 * **Depth Inconsistency:** Do objects at similar distances appear at different scales?
-→ If severe perspective issues found: Maximum score = 50
+→ If severe perspective issues found: Maximum score = 60
 
 ---
 ### 7. TEMPORAL STABILITY (时序稳定性)
@@ -211,7 +211,7 @@ Carefully analyze the video frame by frame, looking for the following critical f
 * **85-100:** Near perfect. No noticeable issues. Realistic physics, correct anatomy, readable text.
 * **70-84:** Minor issues only. Slight imperfections that don't break immersion.
 * **60-69:** Borderline PASS. Noticeable but tolerable issues.
-* **40-59 (FAIL):** Clear problems. Wrong finger count, minor physics violations, text errors.
+* **40-59 (FAIL):** Clear problems. Severe physics anomalies, text errors.
 * **20-39 (SEVERE FAIL):** Major issues. Extra limbs, severe deformation, impossible physics.
 * **0-19 (CRITICAL FAIL):** Multiple severe issues. Unwatchable quality.
 

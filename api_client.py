@@ -7,6 +7,7 @@ from google.auth.transport.requests import Request
 from google import genai
 from google.genai import types
 from dotenv import load_dotenv
+from openai import OpenAI
 
 # 加载环境变量
 load_dotenv()
@@ -139,14 +140,121 @@ def check_video_status(operation_name):
 
 # ============ 视频评分相关 API ============
 
-# 视频评分专用 Prompt
-VIDEO_SCORING_PROMPT = """
+# Gemini 3 Pro 视频评分专用 Prompt
+GEMINI_VIDEO_SCORING_PROMPT = """
+**Role:** You are an AI Video Quality Assurance Specialist evaluating video outputs from AI generation models.
+
+**Important Context:** These videos are **advertising creative assets** intended for digital ad campaigns and social media marketing. The primary goal is visual impact and engagement — as long as the overall effect looks good and grabs attention, that's what matters most. 
+
+**Evaluation Philosophy:**
+- Be **pragmatic, not perfectionist**. Minor imperfections are completely acceptable if they don't distract the average viewer.
+- Focus on the **overall impression**. If the video looks professional and appealing at first glance, it's likely good enough.
+- Only flag issues that are **obviously noticeable** to a casual viewer. Subtle artifacts that require frame-by-frame analysis should be ignored.
+- Remember: viewers scroll fast. If an issue wouldn't make someone stop and think "something's wrong", it's not worth penalizing.
+- When in doubt, lean toward PASS. A slightly imperfect but visually engaging ad is better than no ad at all.
+
+**Goal:** Detect specific video artifacts and assign a quality score (0-100). The threshold for PASS is 60. Only fail videos with clearly visible, distracting issues that would hurt ad performance.
+
+**Input Analysis Instructions:**
+Watch the ENTIRE video from start to finish and analyze it holistically, looking for the following critical flaws:
+
+---
+### 1. TEXT ANOMALIES (文字异常) - CRITICAL
+* **Spelling Errors:** Are there misspelled words or typos?
+* **Garbled Text:** Are there gibberish characters, alien symbols, or unreadable text?
+* **Distorted Text:** Is text warped, twisted, or morphing between frames?
+* **Non-existent Words:** Are there fake words or character combinations that don't exist in any language?
+* **Unrealistic Characters:** Are there symbols or letters that look wrong or don't match real-world writing systems?
+→ If ANY text issues found: Maximum score = 40
+
+---
+### 2. BODY ANATOMY ANOMALIES (身体解剖异常) - CRITICAL
+* **Extra Limbs:** Does any person have 3+ arms, 3+ legs, or multiple heads?
+* **Missing Body Parts:** Are limbs, hands, feet, or other body parts missing when they should be visible?
+* **Severe Deformation:** Are body parts severely distorted, melted, or twisted in unrealistic ways?
+* **Unnatural Proportions:** Are body parts sized completely wrong (e.g., giant hands, tiny head)?
+* **Limb Flickering:** Do arms/legs appear and disappear randomly during motion?
+→ If extra limbs or missing parts found: Maximum score = 60
+
+---
+### 3. HAND & FINGER ANOMALIES (手指异常) - CRITICAL  
+* **Wrong Finger Count:** Does any hand have MORE or FEWER than 5 fingers? COUNT CAREFULLY!
+* **Finger Deformation:** Are fingers bent at impossible angles, fused together, or twisted?
+* **Finger Dislocation:** Are fingers disconnected from the hand or in wrong positions?
+* **Unrealistic Poses:** Are hand/finger positions physically impossible for a real human?
+→ If finger count is wrong: Maximum score = 60
+
+---
+### 4. PHYSICS & SPATIAL ANOMALIES (物理空间异常) - CRITICAL
+* **Interaction Violations:** When a person touches/kicks/catches an object, does the object respond realistically?
+* **Position Relationship:** Is the spatial relationship between person and objects physically impossible?
+* **Gravity Violations:** Do objects defy gravity?
+* **Clipping/Penetration:** Do objects pass through bodies or other objects?
+* **Sliding/Moonwalking:** Are feet moving but body stationary, or vice versa?
+→ If physics clearly wrong: Maximum score = 60
+
+---
+### 5. OBJECT ANOMALIES (物体异常) - CRITICAL
+* **Shape Deformation:** Are objects severely distorted compared to their real-world counterparts?
+* **Unrealistic Form:** Do objects look completely different from what they should be in reality?
+* **Scale Inconsistency:** Are relative sizes between objects, or between objects and people, completely wrong?
+  (e.g., a person holding a football that's the size of a house, or a car smaller than a person's hand)
+* **Sudden Morphing:** Do objects change shape, size, or appearance between frames?
+→ If severe object issues found: Maximum score = 60
+
+---
+### 6. PERSPECTIVE & VISUAL CONSISTENCY (视角一致性) - CRITICAL
+* **Inconsistent Angles:** Do multiple objects appear to be viewed from completely different camera angles?
+* **Perspective Conflicts:** Is there a mismatch in vanishing points or viewing perspectives within the same scene?
+* **Depth Inconsistency:** Do objects at similar distances appear at different scales?
+→ If severe perspective issues found: Maximum score = 60
+
+---
+### 7. TEMPORAL STABILITY (时序稳定性)
+* **Flickering:** Does the background or subject texture flicker rapidly?
+* **Identity Drift:** Does a person's face/appearance change between frames?
+* **Background Boiling:** Do static elements (walls, trees) move unnaturally?
+
+---
+
+**Scoring Standards (STRICT):**
+* **85-100:** Near perfect. No noticeable issues. Realistic physics, correct anatomy, readable text.
+* **70-84:** Minor issues only. Slight imperfections that don't break immersion.
+* **60-69:** Borderline PASS. Noticeable but tolerable issues.
+* **40-59 (FAIL):** Clear problems. Severe physics anomalies, text errors.
+* **20-39 (SEVERE FAIL):** Major issues. Extra limbs, severe deformation, impossible physics.
+* **0-19 (CRITICAL FAIL):** Multiple severe issues. Unwatchable quality.
+
+**SCORING RULES:**
+- Multiple issues = multiply penalties (e.g., text + anatomy issues = even lower score)
+- Any CRITICAL issue = automatic FAIL (score < 60)
+
+**Output Format (JSON Only):**
+{
+  "score": [Integer 0-100],
+  "result": "[PASS/FAIL]",
+  "primary_defect": "[Text/Anatomy/Fingers/Physics/Objects/Perspective/Stability/None]",
+  "detected_issues": {
+    "text_issues": "Description or null",
+    "anatomy_issues": "Description or null", 
+    "finger_issues": "Description or null",
+    "physics_issues": "Description or null",
+    "object_issues": "Description or null",
+    "perspective_issues": "Description or null"
+  },
+  "time_stamps_of_failure": ["00:02", "00:04"],
+  "detailed_reason": "Comprehensive description of all issues found"
+}
+"""
+
+# Kimi K2.5 视频评分专用 Prompt
+KIMI_VIDEO_SCORING_PROMPT = """
 **Role:** You are an extremely strict AI Video Quality Assurance Specialist. You are evaluating raw video outputs from an AI model. Be highly critical and look for ANY deviation from reality.
 
 **Goal:** Detect specific video artifacts and assign a quality score (0-100). The threshold for PASS is 60. If you find ANY of the critical issues below, the video MUST FAIL.
 
 **Input Analysis Instructions:**
-Carefully analyze the video frame by frame, looking for the following critical flaws:
+Watch the ENTIRE video from start to finish and analyze it holistically, looking for the following critical flaws:
 
 ---
 ### 1. TEXT ANOMALIES (文字异常) - CRITICAL
@@ -273,7 +381,7 @@ def score_video(video_bytes: bytes, filename: str = "video.mp4") -> dict:
                 data=video_bytes,
                 mime_type=mime_type
             ),
-            types.Part.from_text(text=VIDEO_SCORING_PROMPT)
+            types.Part.from_text(text=GEMINI_VIDEO_SCORING_PROMPT)
         ]
         
         # 使用 Gemini 模型进行评分
@@ -308,6 +416,155 @@ def score_video(video_bytes: bytes, filename: str = "video.mp4") -> dict:
                 "filename": filename,
                 "status": "error",
                 "error": "No response from model"
+            }
+            
+    except Exception as e:
+        return {
+            "filename": filename,
+            "status": "error",
+            "error": str(e)
+        }
+
+
+# ============ Kimi K2.5 视频评分 API ============
+
+def get_video_extension(filename: str) -> str:
+    """从文件名获取视频扩展名"""
+    # 确保文件名是 unicode 字符串
+    if isinstance(filename, bytes):
+        filename = filename.decode('utf-8')
+    
+    ext = os.path.splitext(filename)[1].lower().lstrip('.')
+    # 映射常见扩展名
+    ext_map = {
+        'mp4': 'mp4',
+        'webm': 'webm',
+        'mov': 'mov',
+        'avi': 'avi',
+        'mkv': 'x-matroska',
+        'flv': 'x-flv',
+        'mpg': 'mpg',
+        'mpeg': 'mpeg',
+        'wmv': 'wmv',
+        '3gp': '3gpp',
+        '3gpp': '3gpp'
+    }
+    return ext_map.get(ext, 'mp4')
+
+
+def score_video_with_kimi(video_bytes: bytes, filename: str = "video.mp4") -> dict:
+    """
+    使用 Kimi K2.5 模型对视频进行评分
+    
+    Args:
+        video_bytes: 视频文件的二进制内容
+        filename: 视频文件名
+        
+    Returns:
+        包含评分结果的字典，包括 reasoning_content（推理过程）
+    """
+    try:
+        # 确保文件名是正确的字符串
+        if isinstance(filename, bytes):
+            filename = filename.decode('utf-8')
+        
+        # 获取 API Key
+        api_key = os.environ.get("MOONSHOT_API_KEY")
+        if not api_key:
+            return {
+                "filename": filename,
+                "status": "error",
+                "error": "MOONSHOT_API_KEY environment variable not set"
+            }
+        
+        # 初始化 OpenAI 兼容客户端
+        client = OpenAI(
+            api_key=api_key,
+            base_url="https://api.moonshot.cn/v1"
+        )
+        
+        # 获取视频扩展名并构建 base64 data URL
+        video_ext = get_video_extension(filename)
+        video_base64 = base64.b64encode(video_bytes).decode('ascii')
+        video_url = f"data:video/{video_ext};base64,{video_base64}"
+        
+        # 构建请求消息
+        messages = [
+            {
+                "role": "system",
+                "content": KIMI_VIDEO_SCORING_PROMPT
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "video_url",
+                        "video_url": {
+                            "url": video_url
+                        }
+                    },
+                    {
+                        "type": "text",
+                        "text": "Please analyze this video and provide a quality score based on the evaluation criteria."
+                    }
+                ]
+            }
+        ]
+        
+        # 调用 Kimi K2.5 API（流式响应）
+        response = client.chat.completions.create(
+            model="kimi-k2.5",
+            messages=messages,
+            stream=True
+        )
+        
+        # 收集流式响应
+        reasoning_content = ""
+        final_content = ""
+        
+        for chunk in response:
+            if chunk.choices and len(chunk.choices) > 0:
+                choice = chunk.choices[0]
+                if choice.delta:
+                    # 收集推理内容
+                    if hasattr(choice.delta, "reasoning_content") and choice.delta.reasoning_content:
+                        reasoning_content += choice.delta.reasoning_content
+                    # 收集最终内容
+                    if choice.delta.content:
+                        final_content += choice.delta.content
+        
+        # 尝试解析 JSON 结果
+        if final_content:
+            try:
+                # 清理可能的 markdown 代码块标记
+                content_to_parse = final_content.strip()
+                if content_to_parse.startswith("```json"):
+                    content_to_parse = content_to_parse[7:]
+                if content_to_parse.startswith("```"):
+                    content_to_parse = content_to_parse[3:]
+                if content_to_parse.endswith("```"):
+                    content_to_parse = content_to_parse[:-3]
+                content_to_parse = content_to_parse.strip()
+                
+                result = json.loads(content_to_parse)
+                result["filename"] = filename
+                result["status"] = "success"
+                result["reasoning_content"] = reasoning_content
+                return result
+            except json.JSONDecodeError:
+                return {
+                    "filename": filename,
+                    "status": "error",
+                    "error": "Failed to parse JSON response",
+                    "raw_response": final_content,
+                    "reasoning_content": reasoning_content
+                }
+        else:
+            return {
+                "filename": filename,
+                "status": "error",
+                "error": "No response content from model",
+                "reasoning_content": reasoning_content
             }
             
     except Exception as e:

@@ -217,22 +217,28 @@ Watch the ENTIRE video from start to finish and analyze it holistically, looking
 
 ---
 
-**Scoring Standards (STRICT):**
-* **85-100:** Near perfect. No noticeable issues. Realistic physics, correct anatomy, readable text.
-* **70-84:** Minor issues only. Slight imperfections that don't break immersion.
-* **60-69:** Borderline PASS. Noticeable but tolerable issues.
-* **40-59 (FAIL):** Clear problems. Severe physics anomalies, text errors.
-* **20-39 (SEVERE FAIL):** Major issues. Extra limbs, severe deformation, impossible physics.
-* **0-19 (CRITICAL FAIL):** Multiple severe issues. Unwatchable quality.
+**Scoring Standards (For Advertising Creatives):**
+* **85-100:** Excellent quality. No noticeable issues. Ready for premium ad placements.
+* **70-84:** Good quality. Very minor imperfections that won't affect ad performance.
+* **65-69:** Acceptable quality. Minor issues present but overall effect is solid. Safe to use.
+* **60-64 (BORDERLINE PASS - FLAG FOR REVIEW):** Has minor issues that are not immediately obvious, but the overall visual effect is still good. These videos PASS but should be flagged for human reviewer attention as they may need a second look.
+* **55-59 (BORDERLINE FAIL - CONSIDER MANUAL REVIEW):** Has somewhat noticeable issues, BUT the overall advertising appeal and visual impact remain decent. These videos technically FAIL but are close to the threshold — human reviewers may choose to approve them if the creative concept is strong.
+* **40-54 (FAIL):** Clear, distracting problems that would hurt ad performance. Viewers would likely notice something is wrong.
+* **20-39 (SEVERE FAIL):** Major issues. Extra limbs, severe deformation, impossible physics. Unusable.
+* **0-19 (CRITICAL FAIL):** Multiple severe issues. Completely unwatchable.
 
 **SCORING RULES:**
-- Multiple issues = multiply penalties (e.g., text + anatomy issues = even lower score)
-- Any CRITICAL issue = automatic FAIL (score < 60)
+- For advertising use, prioritize overall visual impact over technical perfection
+- Use 60-64 range for "minor issues but looks good overall" — these need human review
+- Use 55-59 range for "noticeable issues but still has advertising appeal" — borderline cases for manual decision
+- Multiple severe issues = lower score
+- Obviously broken visuals (extra limbs, garbled text, physics violations) = automatic FAIL (< 55)
 
 **Output Format (JSON Only):**
 {
   "score": [Integer 0-100],
   "result": "[PASS/FAIL]",
+  "needs_review": [Boolean - true if score is 55-64],
   "primary_defect": "[Text/Anatomy/Fingers/Physics/Objects/Perspective/Stability/None]",
   "detected_issues": {
     "text_issues": "Description or null",
